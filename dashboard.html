@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FraudGuard</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --red:#E24B4A;--red-bg:#FCEBEB;--red-border:#F7C1C1;
+  --amber:#BA7517;--amber-bg:#FAEEDA;--amber-border:#FAC775;
+  --green:#3B6D11;--green-bg:#EAF3DE;--green-border:#C0DD97;
+  --blue:#185FA5;--blue-bg:#E6F1FB;--blue-border:#B5D4F4;
+  --gray-bg:#F1EFE8;--gray-border:#D3D1C7;
+  --text:#1a1a18;--text2:#73726c;--text3:#a3a19a;
+  --bg:#f5f4f0;--card:#fff;
+  --border:0.5px solid rgba(0,0,0,0.12);
+  --border-s:0.5px solid rgba(0,0,0,0.22);
+  --r:8px;--rl:12px;
+  --font:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+}
+@media(prefers-color-scheme:dark){:root{
+  --red:#F09595;--red-bg:#501313;--red-border:#791F1F;
+  --amber:#FAC775;--amber-bg:#412402;--amber-border:#633806;
+  --green:#C0DD97;--green-bg:#173404;--green-border:#27500A;
+  --blue:#85B7EB;--blue-bg:#042C53;--blue-border:#0C447C;
+  --gray-bg:#2C2C2A;--gray-border:#444441;
+  --text:#e8e6df;--text2:#a3a19a;--text3:#73726c;
+  --bg:#1a1a18;--card:#242422;
+  --border:0.5px solid rgba(255,255,255,0.10);
+  --border-s:0.5px solid rgba(255,255,255,0.18);
+}}
+body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:100vh}
+
+/* Header */
+.hdr{background:var(--card);border-bottom:var(--border);padding:12px 24px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:10;gap:12px;flex-wrap:wrap}
+.hdr-l{display:flex;align-items:center;gap:10px}
+.logo{width:30px;height:30px;border-radius:7px;background:var(--red);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.logo svg{width:16px;height:16px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round}
+.hdr h1{font-size:15px;font-weight:600}
+.hdr .sub{font-size:11px;color:var(--text2);margin-top:1px}
+.hdr-r{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+
+/* Status pills */
+.pill{display:flex;align-items:center;gap:5px;font-size:11px;font-weight:500;padding:4px 10px;border-radius:20px;white-space:nowrap}
+.pill.ok  {color:var(--green);background:var(--green-bg);border:0.5px solid var(--green-border)}
+.pill.err {color:var(--red);  background:var(--red-bg);  border:0.5px solid var(--red-border)}
+.pill.warn{color:var(--amber);background:var(--amber-bg);border:0.5px solid var(--amber-border)}
+.pdot{width:6px;height:6px;border-radius:50%;background:currentColor}
+.pdot.pulse{animation:blink 1.4s ease-in-out infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+
+/* Control buttons */
+.cbtn{font-size:12px;font-weight:600;padding:6px 18px;border-radius:20px;border:none;cursor:pointer;transition:opacity .15s}
+.cbtn:disabled{opacity:.4;cursor:not-allowed}
+.cbtn.go {background:var(--green);color:#fff}
+.cbtn.stop{background:var(--red);color:#fff}
+
+/* Banner */
+.banner{display:none;padding:9px 24px;font-size:12px;text-align:center;line-height:1.8}
+.banner.warn{background:var(--amber-bg);border-bottom:0.5px solid var(--amber-border);color:var(--amber)}
+.banner code{font-family:monospace;font-size:11px;background:rgba(0,0,0,.07);padding:2px 6px;border-radius:4px}
+
+/* Body */
+.body{padding:20px 24px;max-width:1400px;margin:0 auto}
+
+/* Fraud alert */
+.falert{display:none;margin-bottom:16px;padding:10px 16px;border-radius:var(--r);background:var(--red-bg);border:0.5px solid var(--red-border);color:var(--red);display:none;align-items:flex-start;gap:10px;animation:drop .3s ease}
+@keyframes drop{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:translateY(0)}}
+.falert-title{font-size:13px;font-weight:600;margin-bottom:2px}
+.falert-sub{font-size:11px;opacity:.85;line-height:1.5}
+
+/* Metrics */
+.metrics{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:16px}
+@media(max-width:900px){.metrics{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:560px){.metrics{grid-template-columns:repeat(2,1fr)}}
+.met{background:var(--card);border-radius:var(--rl);border:var(--border);padding:14px 18px}
+.met-lbl{font-size:10px;color:var(--text2);text-transform:uppercase;letter-spacing:.6px;margin-bottom:6px}
+.met-val{font-size:26px;font-weight:600;line-height:1;letter-spacing:-0.5px}
+.met-val.r{color:var(--red)}.met-val.a{color:var(--amber)}.met-val.g{color:var(--green)}
+.met-sub{font-size:11px;color:var(--text3);margin-top:4px}
+
+/* Grid */
+.grid{display:grid;grid-template-columns:1fr 320px;gap:12px}
+@media(max-width:860px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border-radius:var(--rl);border:var(--border);overflow:hidden;margin-bottom:12px}
+.card:last-child{margin-bottom:0}
+.ch{padding:11px 16px;border-bottom:var(--border);display:flex;align-items:center;justify-content:space-between}
+.ch-t{font-size:12px;font-weight:600}
+
+/* TX list */
+.txlist{max-height:400px;overflow-y:auto}
+.txlist::-webkit-scrollbar{width:3px}
+.txlist::-webkit-scrollbar-thumb{background:var(--gray-border);border-radius:2px}
+.txi{display:flex;align-items:center;gap:11px;padding:9px 16px;border-bottom:var(--border);cursor:pointer;transition:background .1s}
+.txi:last-child{border-bottom:none}
+.txi:hover{background:rgba(0,0,0,.03)}
+.txi.sel{background:var(--blue-bg);border-left:2px solid var(--blue)}
+.av{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;flex-shrink:0}
+.av.fraud{background:var(--red-bg);color:var(--red)}
+.av.high{background:var(--amber-bg);color:var(--amber)}
+.av.normal{background:var(--green-bg);color:var(--green)}
+.txi-info{flex:1;min-width:0}
+.txi-top{display:flex;justify-content:space-between;align-items:baseline;gap:4px}
+.txi-id{font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.txi-amt{font-size:12px;font-weight:600;flex-shrink:0}
+.txi-bot{display:flex;justify-content:space-between;margin-top:2px;align-items:center}
+.txi-meta{font-size:10px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tbadge{font-size:9px;font-weight:700;padding:2px 6px;border-radius:10px;flex-shrink:0;letter-spacing:.3px}
+.tbadge.fraud{background:var(--red-bg);color:var(--red);border:0.5px solid var(--red-border)}
+.tbadge.high{background:var(--amber-bg);color:var(--amber);border:0.5px solid var(--amber-border)}
+.tbadge.normal{background:var(--green-bg);color:var(--green);border:0.5px solid var(--green-border)}
+.rbar{display:flex;align-items:center;gap:6px;margin-top:3px}
+.rbar-t{flex:1;height:3px;background:var(--gray-bg);border-radius:2px;overflow:hidden}
+.rbar-f{height:100%;border-radius:2px;transition:width .3s}
+.rbar-n{font-size:9px;color:var(--text2);min-width:30px;text-align:right}
+.flash{animation:fx .4s ease}
+@keyframes fx{from{opacity:0;transform:translateX(-4px)}to{opacity:1;transform:translateX(0)}}
+
+/* Filter */
+.fbtns{display:flex;gap:6px}
+.fbtn{font-size:11px;padding:4px 10px;border-radius:16px;border:var(--border-s);background:transparent;color:var(--text);cursor:pointer;transition:background .1s}
+.fbtn:hover{background:rgba(0,0,0,.05)}
+.fbtn.on{background:rgba(0,0,0,.08);font-weight:600}
+
+/* Fraud history panel (shown on stop) */
+#history-panel{display:none}
+.hist-summary{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:16px;border-bottom:var(--border)}
+.hs{text-align:center;padding:12px 8px;background:var(--color-bg,rgba(0,0,0,.02));border-radius:var(--r);border:var(--border)}
+.hs-val{font-size:22px;font-weight:600;line-height:1}
+.hs-val.r{color:var(--red)}.hs-val.a{color:var(--amber)}.hs-val.g{color:var(--green)}
+.hs-lbl{font-size:10px;color:var(--text2);margin-top:4px;text-transform:uppercase;letter-spacing:.5px}
+.hist-list{max-height:420px;overflow-y:auto}
+.hist-list::-webkit-scrollbar{width:3px}
+.hist-list::-webkit-scrollbar-thumb{background:var(--gray-border);border-radius:2px}
+.hi{display:flex;align-items:flex-start;gap:12px;padding:10px 16px;border-bottom:var(--border)}
+.hi:last-child{border-bottom:none}
+.hi-icon{width:30px;height:30px;border-radius:50%;background:var(--red-bg);color:var(--red);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;flex-shrink:0;margin-top:1px}
+.hi-body{flex:1;min-width:0}
+.hi-top{display:flex;justify-content:space-between;align-items:baseline;gap:4px;margin-bottom:3px}
+.hi-id{font-size:12px;font-weight:600}
+.hi-amt{font-size:12px;font-weight:600;color:var(--red)}
+.hi-meta{font-size:11px;color:var(--text2);margin-bottom:4px}
+.hi-reasons{display:flex;flex-wrap:wrap;gap:4px}
+.hi-tag{font-size:10px;padding:2px 7px;border-radius:10px;background:var(--red-bg);color:var(--red);border:0.5px solid var(--red-border)}
+
+/* Sparkline */
+.sp-wrap{padding:10px 16px 14px}
+.sparkline{width:100%;height:72px;display:block}
+
+/* Detail / SHAP */
+.empty{padding:28px 20px;text-align:center;color:var(--text3);font-size:12px}
+.dsec{padding:12px 16px;border-bottom:var(--border);font-size:12px}
+.dsec:last-child{border-bottom:none}
+.drow{display:flex;justify-content:space-between;align-items:center;padding:3px 0}
+.dk{color:var(--text2)}.dv{font-weight:600}
+.dv.r{color:var(--red)}.dv.g{color:var(--green)}
+.shap-row{margin-bottom:10px}
+.shap-lbl{display:flex;justify-content:space-between;font-size:11px;margin-bottom:3px}
+.sk{color:var(--text2)}.sp{color:var(--red)}.sn{color:var(--green)}
+.shap-track{height:8px;background:var(--gray-bg);border-radius:4px;position:relative;overflow:hidden}
+.shap-mid{position:absolute;left:50%;top:0;width:1px;height:100%;background:var(--gray-border)}
+.shap-pos{position:absolute;left:50%;top:0;height:100%;background:var(--red);border-radius:0 4px 4px 0;transition:width .4s}
+.shap-neg{position:absolute;right:50%;top:0;height:100%;background:var(--green);border-radius:4px 0 0 4px;transition:width .4s}
+
+/* Velocity */
+.vel{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px}
+.vi{background:rgba(0,0,0,.025);border-radius:var(--r);padding:10px 12px;border:var(--border)}
+.vi-n{font-size:20px;font-weight:600}
+.vi-l{font-size:10px;color:var(--text2);margin-top:2px;text-transform:uppercase;letter-spacing:.4px}
+
+/* Rule pills */
+.rpill{font-size:11px;padding:4px 10px;border-radius:var(--r);display:inline-flex;align-items:center;gap:5px;margin:2px;background:var(--red-bg);color:var(--red);border:0.5px solid var(--red-border)}
+
+/* Toast */
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--card);border:var(--border-s);border-radius:20px;padding:8px 18px;font-size:12px;font-weight:500;opacity:0;transition:all .25s;pointer-events:none;white-space:nowrap;box-shadow:0 2px 12px rgba(0,0,0,.12)}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+
+<div class="hdr">
+  <div class="hdr-l">
+    <div class="logo"><svg viewBox="0 0 16 16"><path d="M8 1L2 4v4c0 3.3 2.5 6.4 6 7 3.5-.6 6-3.7 6-7V4L8 1z"/></svg></div>
+    <div><h1>FraudGuard</h1><div class="sub">Real-time UPI anomaly detection</div></div>
+  </div>
+  <div class="hdr-r">
+    <div class="pill err" id="pill-api"><div class="pdot" id="dot-api"></div><span id="lbl-api">API offline</span></div>
+    <div class="pill err" id="pill-gen"><div class="pdot" id="dot-gen"></div><span id="lbl-gen">Generator offline</span></div>
+    <div class="pill warn" id="pill-tps" style="display:none"><span id="lbl-tps">— tx/s</span></div>
+    <button class="cbtn go"   id="btn-start" onclick="startAll()">▶ Start System</button>
+    <button class="cbtn stop" id="btn-stop"  onclick="stopAll()" disabled>■ Stop</button>
+  </div>
+</div>
+
+<div class="banner warn" id="banner">
+  Run <code>python launcher.py</code> first, then open <strong>http://localhost:8001</strong> — not the file directly.
+</div>
+
+<div class="body">
+  <div id="falert" style="display:none" class="falert">
+    <span style="font-size:15px;margin-top:1px">⚠</span>
+    <div><div class="falert-title" id="falert-title"></div><div class="falert-sub" id="falert-sub"></div></div>
+  </div>
+
+  <div class="metrics">
+    <div class="met"><div class="met-lbl">Total Transactions</div><div class="met-val" id="m-total">—</div><div class="met-sub">from API</div></div>
+    <div class="met"><div class="met-lbl">Fraud Detected</div>   <div class="met-val r" id="m-fraud">—</div><div class="met-sub" id="m-rate">—</div></div>
+    <div class="met"><div class="met-lbl">Avg Risk Score</div>   <div class="met-val a" id="m-risk">—</div><div class="met-sub">Isolation Forest</div></div>
+    <div class="met"><div class="met-lbl">Highest Amount</div>   <div class="met-val" id="m-high">—</div><div class="met-sub">current window</div></div>
+    <div class="met"><div class="met-lbl">New Device Alerts</div><div class="met-val" id="m-dev">—</div><div class="met-sub">current window</div></div>
+  </div>
+
+  <!-- Fraud history — shown after Stop -->
+  <div id="history-panel">
+    <div class="card" style="margin-bottom:16px">
+      <div class="ch">
+        <span class="ch-t">Session fraud report</span>
+        <span id="hist-subtitle" style="font-size:11px;color:var(--text2)"></span>
+      </div>
+      <div class="hist-summary">
+        <div class="hs"><div class="hs-val r" id="hs-total">0</div><div class="hs-lbl">Total Tx</div></div>
+        <div class="hs"><div class="hs-val r" id="hs-fraud">0</div><div class="hs-lbl">Frauds</div></div>
+        <div class="hs"><div class="hs-val a" id="hs-rate">0%</div><div class="hs-lbl">Fraud Rate</div></div>
+        <div class="hs"><div class="hs-val" id="hs-amt">—</div><div class="hs-lbl">Highest Fraud</div></div>
+      </div>
+      <div class="hist-list" id="hist-list"></div>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div>
+      <div class="card">
+        <div class="ch">
+          <span class="ch-t">Live transaction stream</span>
+          <div class="fbtns">
+            <button class="fbtn on" onclick="setFilter('all',this)">All</button>
+            <button class="fbtn" onclick="setFilter('fraud',this)">Fraud only</button>
+            <button class="fbtn" onclick="setFilter('high',this)">High risk</button>
+          </div>
+        </div>
+        <div class="txlist" id="txlist"><div class="empty">Click ▶ Start System to begin</div></div>
+      </div>
+      <div class="card">
+        <div class="ch"><span class="ch-t">Risk score trend</span><span style="font-size:10px;color:var(--text2)">last 80 transactions</span></div>
+        <div class="sp-wrap"><svg class="sparkline" id="sparkline" viewBox="0 0 500 72" preserveAspectRatio="none"></svg></div>
+      </div>
+    </div>
+    <div>
+      <div class="card">
+        <div class="ch"><span class="ch-t">Transaction detail</span></div>
+        <div id="detail"><div class="empty">Select a transaction to inspect</div></div>
+      </div>
+      <div class="card">
+        <div class="ch"><span class="ch-t">SHAP feature contribution</span></div>
+        <div id="shap"><div class="empty">Select a transaction to view</div></div>
+      </div>
+      <div class="card">
+        <div class="ch"><span class="ch-t">Network velocity</span></div>
+        <div class="vel">
+          <div class="vi"><div class="vi-n" id="v1">—</div><div class="vi-l">Tx / 60s</div></div>
+          <div class="vi"><div class="vi-n" id="v2">—</div><div class="vi-l">Fraud / 60s</div></div>
+          <div class="vi"><div class="vi-n" id="v3">—</div><div class="vi-l">New devices</div></div>
+          <div class="vi"><div class="vi-n" id="v4">—</div><div class="vi-l">High value</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ── All API calls go through launcher.py proxy at same origin ──────
+// launcher serves this page on :8001 and proxies /api/* → :8000
+// ── DEPLOY CONFIG — replace with your Render URL ──────────────────
+// After deploying to Render, set this to your service URL e.g.:
+// const API = 'https://fraudguard-api.onrender.com';
+const API = 'https://fraudguard-api-fe3o.onrender.com';
+
+const POLL_MS = 1500;
+const MAX_TX  = 300;
+
+// ── State ──────────────────────────────────────────────────────────
+let txList      = [];        // all tx objects we've received
+let riskHistory = [];        // float[] for sparkline
+let seenIds     = new Set(); // dedup
+let selectedId  = null;
+let filterMode  = 'all';
+let rowOffset   = 0;         // CSV row cursor — only fetch rows after this index
+let lastTotal   = 0;
+let lastPollAt  = Date.now();
+let tps         = '—';
+let timer       = null;
+let running     = false;
+
+// ── Fetch helpers ──────────────────────────────────────────────────
+async function GET(path) {
+  const r = await fetch(path, { signal: AbortSignal.timeout(5000) });
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+}
+async function POST(path, body) {
+  const opts = { method: 'POST', signal: AbortSignal.timeout(30000) };
+  if (body) { opts.headers = { 'Content-Type': 'application/json' }; opts.body = JSON.stringify(body); }
+  const r = await fetch(path, opts);
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const toast = msg => {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.classList.add('show');
+  clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('show'), 3000);
+};
+
+// ── Start / Stop ───────────────────────────────────────────────────
+async function startAll() { /* not used in deploy */ }
+
+async function stopAll() {
+  stopPolling();
+  setPill('api', false); setPill('gen', false);
+  document.getElementById('pill-tps').style.display = 'none';
+  document.getElementById('falert').style.display = 'none';
+  showHistory();
+  rowOffset = 0; lastTotal = 0; selectedId = null;
+  riskHistory = []; seenIds = new Set();
+}
+
+function showHistory() {
+  const panel = document.getElementById('history-panel');
+  const frauds = txList.filter(t => t.fraud);
+  const total  = txList.length;
+
+  // Summary numbers
+  document.getElementById('hs-total').textContent = total.toLocaleString();
+  document.getElementById('hs-fraud').textContent = frauds.length;
+  document.getElementById('hs-rate').textContent  = total > 0
+    ? ((frauds.length / total) * 100).toFixed(1) + '%' : '0%';
+  const maxFraud = frauds.length > 0
+    ? Math.max(...frauds.map(t => t.amount)) : null;
+  document.getElementById('hs-amt').textContent = maxFraud
+    ? '₹' + Math.round(maxFraud).toLocaleString('en-IN') : '—';
+  document.getElementById('hist-subtitle').textContent =
+    'ended ' + new Date().toLocaleTimeString();
+
+  // Fraud list
+  const list = document.getElementById('hist-list');
+  if (frauds.length === 0) {
+    list.innerHTML = '<div class="empty" style="color:var(--green)">No frauds detected this session</div>';
+  } else {
+    list.innerHTML = '';
+    // Most recent fraud first
+    frauds.slice().reverse().forEach(tx => {
+      const el = document.createElement('div');
+      el.className = 'hi';
+      el.innerHTML = `
+        <div class="hi-icon">!</div>
+        <div class="hi-body">
+          <div class="hi-top">
+            <span class="hi-id">${tx.transaction_id} · ${tx.merchant}</span>
+            <span class="hi-amt">₹${tx.amount.toLocaleString('en-IN')}</span>
+          </div>
+          <div class="hi-meta">${tx.location} · ${tx.merchant_category} · ${tx.time_of_day}:00 · Score: ${tx.risk_score.toFixed(3)}</div>
+          <div class="hi-reasons">${tx.explanation.map(e => `<span class="hi-tag">${e}</span>`).join('')}</div>
+        </div>`;
+      list.appendChild(el);
+    });
+  }
+
+  panel.style.display = 'block';
+  // Scroll to history
+  panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// ── Polling ────────────────────────────────────────────────────────
+function startPolling() {
+  running = true;
+  if (timer) clearInterval(timer);
+  poll(); // immediate first poll
+  timer = setInterval(poll, POLL_MS);
+  document.getElementById('btn-start').disabled = true;
+  document.getElementById('btn-stop').disabled  = false;
+}
+
+function stopPolling() {
+  running = false;
+  if (timer) { clearInterval(timer); timer = null; }
+}
+
+async function poll() {
+  // Check API health
+  try {
+    await GET(API + '/health');
+    setPill('api', true); setPill('gen', true);
+  } catch(_) {
+    setPill('api', false); setPill('gen', false);
+  }
+
+  // Fetch new transactions
+  try {
+    const rows = await GET(API + '/transactions?limit=50&after=' + rowOffset);
+
+    if (rows.length > 0) {
+      let newestFraud = null;
+      for (const row of rows) {
+        const id = String(row.transaction_id);
+        if (seenIds.has(id)) continue;
+        seenIds.add(id);
+        const tx = normalise(row);
+        if (!tx) continue;  // skip corrupt rows
+        txList.push(tx);
+        riskHistory.push(tx.risk_score);
+        if (tx.fraud) newestFraud = tx;
+      }
+      rowOffset += rows.length;
+      while (txList.length > MAX_TX) txList.shift();
+      while (riskHistory.length > 120) riskHistory.shift();
+      if (newestFraud) { showAlert(newestFraud); if (!selectedId) selectTx(newestFraud); }
+    }
+
+    // 3. Fetch stats
+    const stats = await GET(API + '/stats');
+    const now = Date.now(), elapsed = (now - lastPollAt) / 1000;
+    const delta = (stats.total || 0) - lastTotal;
+    if (delta > 0 && elapsed > 0) tps = (delta / elapsed).toFixed(1);
+    lastTotal = stats.total || lastTotal;
+    lastPollAt = now;
+
+    // Show tps badge
+    const tpsBadge = document.getElementById('pill-tps');
+    tpsBadge.style.display = '';
+    document.getElementById('lbl-tps').textContent = tps + ' tx/s';
+
+    updateMetrics(stats);
+    renderList();
+    renderSparkline();
+
+  } catch(e) {
+    // API not responding yet — that's fine, keep polling
+  }
+}
+
+// ── Normalise CSV row ──────────────────────────────────────────────
+function normalise(row) {
+  const score = parseFloat(row.risk_score) || 0;
+  const fraud = parseInt(row.fraud_flag)   === 1;
+  // explanation uses ~~ separator (CSV-safe, no commas or pipes)
+  const expl  = row.explanation
+    ? String(row.explanation).split('~~').map(s => s.trim()).filter(Boolean)
+    : ['—'];
+  // Skip corrupt rows (missing transaction_id or zero amount with no merchant)
+  if (!row.transaction_id || String(row.transaction_id).length < 2) return null;
+  return {
+    transaction_id:    String(row.transaction_id),
+    user_id:           row.user_id,
+    amount:            parseFloat(row.amount) || 0,
+    merchant:          row.merchant           || 'Unknown',
+    merchant_category: row.merchant_category  || 'Other',
+    location:          row.location           || '—',
+    time_of_day:       parseInt(row.time_of_day)   || 0,
+    is_new_device:     parseInt(row.is_new_device)  || 0,
+    velocity_1min:     parseInt(row.velocity_1min)  || 0,
+    velocity_5min:     parseInt(row.velocity_5min)  || 0,
+    risk_score: score,
+    risk_level: score < -0.30 ? 'FRAUD' : score < -0.15 ? 'HIGH' : 'NORMAL',
+    fraud,
+    explanation: expl,
+    shap: null,
+    // timestamp always ends in Z (UTC) — parse correctly
+    ts: row.timestamp
+      ? new Date(row.timestamp.endsWith('Z') ? row.timestamp : row.timestamp + 'Z').getTime()
+      : Date.now(),
+  };
+}
+
+// ── UI helpers ─────────────────────────────────────────────────────
+function rc(s) { return s < -0.3 ? 'var(--red)' : s < -0.15 ? 'var(--amber)' : 'var(--green)'; }
+function rp(s) { return Math.round(Math.max(0, Math.min(100, (-s / 1.5) * 100))); }
+function rcl(s){ return s < -0.3 ? 'fraud' : s < -0.15 ? 'high' : 'normal'; }
+
+function setPill(key, on) {
+  const pill = document.getElementById('pill-' + key);
+  const dot  = document.getElementById('dot-'  + key);
+  const lbl  = document.getElementById('lbl-'  + key);
+  pill.className = 'pill ' + (on ? 'ok' : 'err');
+  dot.className  = 'pdot' + (on ? ' pulse' : '');
+  lbl.textContent = key === 'api'
+    ? (on ? 'API running' : 'API offline')
+    : (on ? 'Generator running' : 'Generator offline');
+}
+
+function renderList() {
+  const list = document.getElementById('txlist');
+  const src  = filterMode === 'fraud' ? txList.filter(t => t.fraud)
+             : filterMode === 'high'  ? txList.filter(t => t.risk_score < -0.15)
+             : txList;
+  if (!src.length) {
+    list.innerHTML = '<div class="empty">No transactions yet…</div>';
+    return;
+  }
+  list.innerHTML = '';
+  src.slice().reverse().forEach(tx => list.appendChild(makeItem(tx)));
+}
+
+function makeItem(tx) {
+  const cls = rcl(tx.risk_score), pct = rp(tx.risk_score);
+  const el  = document.createElement('div');
+  el.className  = 'txi flash' + (selectedId === tx.transaction_id ? ' sel' : '');
+  el.dataset.id = tx.transaction_id;
+  el.innerHTML  = `
+    <div class="av ${cls}">${(tx.merchant||'??').slice(0,2).toUpperCase()}</div>
+    <div class="txi-info">
+      <div class="txi-top">
+        <span class="txi-id">${tx.transaction_id} · ${tx.merchant}</span>
+        <span class="txi-amt" style="color:${rc(tx.risk_score)}">₹${tx.amount.toLocaleString('en-IN')}</span>
+      </div>
+      <div class="txi-bot">
+        <span class="txi-meta">${tx.location} · ${tx.merchant_category} · ${tx.time_of_day}:00</span>
+        <span class="tbadge ${cls}">${tx.risk_level}</span>
+      </div>
+      <div class="rbar">
+        <div class="rbar-t"><div class="rbar-f" style="width:${pct}%;background:${rc(tx.risk_score)}"></div></div>
+        <span class="rbar-n">${tx.risk_score.toFixed(2)}</span>
+      </div>
+    </div>`;
+  el.onclick = () => selectTx(tx);
+  return el;
+}
+
+async function selectTx(tx) {
+  selectedId = tx.transaction_id;
+  renderList();
+  renderDetail(tx);
+  if (tx.shap) { renderShap(tx); return; }
+  try {
+    const res = await POST(API + '/analyze', {
+      transaction_id: tx.transaction_id, user_id: tx.user_id,
+      amount: tx.amount, location: tx.location, merchant: tx.merchant,
+      merchant_category: tx.merchant_category, time_of_day: tx.time_of_day,
+      is_new_device: tx.is_new_device, velocity_1min: tx.velocity_1min,
+      velocity_5min: tx.velocity_5min,
+    });
+    tx.shap = res.shap_values;
+    tx.risk_score = res.risk_score; tx.risk_level = res.risk_level;
+    tx.explanation = res.explanation; tx.fraud = res.fraud;
+    renderDetail(tx); renderShap(tx);
+  } catch(_) {
+    document.getElementById('shap').innerHTML = '<div class="empty">SHAP unavailable</div>';
+  }
+}
+
+function renderDetail(tx) {
+  const c = tx.fraud ? 'r' : 'g';
+  document.getElementById('detail').innerHTML = `
+    <div class="dsec">
+      <div class="drow"><span class="dk">Transaction ID</span><span class="dv">${tx.transaction_id}</span></div>
+      <div class="drow"><span class="dk">User</span><span class="dv">UID ${tx.user_id}</span></div>
+      <div class="drow"><span class="dk">Amount</span><span class="dv">₹${tx.amount.toLocaleString('en-IN')}</span></div>
+      <div class="drow"><span class="dk">Merchant</span><span class="dv">${tx.merchant} · ${tx.merchant_category}</span></div>
+      <div class="drow"><span class="dk">Location</span><span class="dv">${tx.location}</span></div>
+      <div class="drow"><span class="dk">Time</span><span class="dv">${tx.time_of_day}:00 hrs</span></div>
+      <div class="drow"><span class="dk">Device</span><span class="dv">${tx.is_new_device ? 'New device ⚠' : 'Known device'}</span></div>
+    </div>
+    <div class="dsec">
+      <div class="drow"><span class="dk">Risk score</span><span class="dv ${c}">${tx.risk_score.toFixed(4)}</span></div>
+      <div class="drow"><span class="dk">Classification</span><span class="dv ${c}">${tx.risk_level}</span></div>
+      <div class="drow"><span class="dk">Fraud flag</span><span class="dv ${c}">${tx.fraud ? 'Yes' : 'No'}</span></div>
+      <div class="drow"><span class="dk">Velocity 1min</span><span class="dv">${tx.velocity_1min}</span></div>
+      <div class="drow"><span class="dk">Velocity 5min</span><span class="dv">${tx.velocity_5min}</span></div>
+    </div>
+    <div class="dsec">
+      <div style="font-size:10px;font-weight:600;color:var(--text2);margin-bottom:6px;text-transform:uppercase;letter-spacing:.5px">Triggered rules</div>
+      ${tx.explanation.map(e => `<div class="rpill">● ${e}</div>`).join('')}
+    </div>`;
+}
+
+function renderShap(tx) {
+  if (!tx.shap) return;
+  const labels = { amount:'Transaction amount', time_of_day:'Time of day',
+    is_new_device:'New device', velocity_1min:'Velocity (1min)', velocity_5min:'Velocity (5min)' };
+  const maxAbs = Math.max(...Object.values(tx.shap).map(Math.abs), 0.01);
+  const rows = Object.entries(tx.shap).map(([k,v]) => {
+    const pct = Math.round((Math.abs(v)/maxAbs)*46), pos = v < 0;
+    return `<div class="shap-row">
+      <div class="shap-lbl"><span class="sk">${labels[k]||k}</span><span class="${pos?'sp':'sn'}">${v>0?'+':''}${v.toFixed(4)}</span></div>
+      <div class="shap-track"><div class="shap-mid"></div>
+        ${pos ? `<div class="shap-pos" style="width:${pct}%"></div>`
+               : `<div class="shap-neg" style="width:${pct}%"></div>`}
+      </div></div>`;
+  }).join('');
+  document.getElementById('shap').innerHTML = `
+    <div style="padding:12px 16px">
+      <div style="display:flex;justify-content:space-between;font-size:9px;color:var(--text3);margin-bottom:10px;text-transform:uppercase;letter-spacing:.4px">
+        <span>← lowers risk</span><span>raises risk →</span></div>
+      ${rows}</div>`;
+}
+
+function updateMetrics(stats) {
+  const total = stats.total || 0;
+  const fc    = stats.fraud_count || 0;
+  const rate  = total > 0 ? ((fc/total)*100).toFixed(1) : '0.0';
+  document.getElementById('m-total').textContent = total.toLocaleString();
+  document.getElementById('m-fraud').textContent = fc;
+  document.getElementById('m-rate').textContent  = rate + '% fraud rate';
+  document.getElementById('m-risk').textContent  = stats.avg_risk_score != null ? Number(stats.avg_risk_score).toFixed(3) : '—';
+  document.getElementById('m-high').textContent  = stats.highest_amount ? '₹'+Math.round(stats.highest_amount).toLocaleString('en-IN') : '—';
+  document.getElementById('m-dev').textContent   = txList.filter(t => t.is_new_device).length;
+  const now = Date.now(), r60 = txList.filter(t => now - t.ts < 60000);
+  document.getElementById('v1').textContent = r60.length;
+  document.getElementById('v2').textContent = r60.filter(t => t.fraud).length;
+  document.getElementById('v3').textContent = r60.filter(t => t.is_new_device).length;
+  document.getElementById('v4').textContent = r60.filter(t => t.amount > 10000).length;
+}
+
+function showAlert(tx) {
+  const el = document.getElementById('falert');
+  el.style.display = 'flex';
+  document.getElementById('falert-title').textContent = 'Fraud — ' + tx.transaction_id + ' · ₹' + tx.amount.toLocaleString('en-IN');
+  document.getElementById('falert-sub').textContent   = tx.location + ' · ' + tx.merchant + ' · Score: ' + tx.risk_score.toFixed(3) + ' · ' + tx.explanation.join(' · ');
+  clearTimeout(el._t); el._t = setTimeout(() => el.style.display = 'none', 7000);
+}
+
+function renderSparkline() {
+  const svg = document.getElementById('sparkline');
+  const pts = riskHistory.slice(-80);
+  if (pts.length < 2) return;
+  const W=500,H=72,pad=4;
+  const minY=Math.min(...pts,-0.6), maxY=Math.max(...pts,0.15);
+  const x = i => pad + (W-2*pad)*i/(pts.length-1);
+  const y = v => H-pad - (H-2*pad)*((v-minY)/(maxY-minY));
+  let path = `M${x(0)},${y(pts[0])}`;
+  for (let i=1;i<pts.length;i++) path += ` L${x(i)},${y(pts[i])}`;
+  svg.innerHTML = `
+    <line x1="${pad}" y1="${y(0)}" x2="${W-pad}" y2="${y(0)}" stroke="#D3D1C7" stroke-width="0.5" stroke-dasharray="3 3"/>
+    <path d="${path} L${x(pts.length-1)},${H} L${x(0)},${H} Z" fill="#E24B4A" opacity="0.08"/>
+    <path d="${path}" fill="none" stroke="#E24B4A" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="${x(pts.length-1)}" cy="${y(pts[pts.length-1])}" r="3" fill="${rc(pts[pts.length-1])}" stroke="#fff" stroke-width="2"/>`;
+}
+
+function setFilter(mode, btn) {
+  filterMode = mode;
+  document.querySelectorAll('.fbtn').forEach(b => b.classList.remove('on'));
+  btn.classList.add('on');
+  renderList();
+}
+
+// ── Boot: connect directly to Render API ──────────────────────────
+(async () => {
+  if (API === 'REPLACE_WITH_YOUR_RENDER_URL') {
+    document.getElementById('banner').style.display = 'block';
+    document.getElementById('banner').innerHTML =
+      'Edit dashboard.html and replace <code>REPLACE_WITH_YOUR_RENDER_URL</code> with your Render service URL.';
+    return;
+  }
+  document.getElementById('banner').style.display = 'none';
+  // Hide launcher-only controls
+  document.getElementById('btn-start').style.display = 'none';
+  document.getElementById('btn-stop').style.display  = 'none';
+  // Show connecting state
+  setPill('api', false); setPill('gen', false);
+  toast('Connecting to FraudGuard API…');
+  // Try to connect — Render free tier may take 30s to wake up
+  let connected = false;
+  for (let i = 0; i < 20; i++) {
+    try {
+      await GET(API + '/health');
+      connected = true; break;
+    } catch(_) { await sleep(2000); }
+  }
+  if (!connected) {
+    toast('Could not reach API — check your Render URL');
+    setPill('api', false);
+    return;
+  }
+  setPill('api', true); setPill('gen', true);
+  toast('Connected!');
+  startPolling();
+})();
+
+</script>
+</body>
+</html>
